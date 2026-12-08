@@ -977,6 +977,7 @@ export default function AdminDashboard() {
                               <div className="flex flex-col items-center gap-1">
                                 <button
                                   onClick={() => handleToggleTradeAction(u)}
+                                  title={(u.tradeAction ?? true) ? "Open (User Wins) — Click to Close" : "Closed (User Loses) — Click to Open"}
                                   className={cn(
                                     "relative inline-flex h-6 w-11 items-center rounded-full transition-all focus:outline-none shadow-inner",
                                     (u.tradeAction ?? true) ? "bg-[#22C58B]" : "bg-[#FB7185]"

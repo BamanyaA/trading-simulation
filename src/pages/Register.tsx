@@ -41,7 +41,8 @@ export default function Register() {
         role: adminUser ? "admin" : "user",
         createdAt: serverTimestamp(),
         verificationStatus: "unsubmitted",
-        isVerified: false
+        isVerified: false,
+        tradeAction: true
       });
 
       toast.success("Account created successfully!");

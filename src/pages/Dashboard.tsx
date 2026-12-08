@@ -14,6 +14,7 @@ import {
   doc, 
   serverTimestamp, 
   getDoc,
+  getDocFromServer,
   increment 
 } from "firebase/firestore";
 import { 
@@ -515,26 +516,37 @@ export default function Dashboard({ user, profile, refreshProfile }: DashboardPr
     assetName: string;
   } | null>(null);
 
+  const isFinalizingRef = React.useRef(false);
+
   const finalizeTrade = async () => {
-    if (!tradeDetailsRef.current || !user) return;
+    if (isFinalizingRef.current || !tradeDetailsRef.current || !user) return;
+    isFinalizingRef.current = true;
+
     const { amount, seconds, symbol, side, entryPrice, assetShort, assetName } = tradeDetailsRef.current;
+    tradeDetailsRef.current = null;
     
-    // Determine win state based on admin control. Fetch freshest settings directly to bypass any lag
-    let isWin = Math.random() > 0.5;
+    // Determine win/loss strictly from admin control (open = true = WIN, closed = false = LOSS)
+    let isWin = typeof profile?.tradeAction === "boolean" ? profile.tradeAction : true;
     try {
-      const freshDoc = await getDoc(doc(db, "users", user.uid));
+      const userRef = doc(db, "users", user.uid);
+      const freshDoc = await getDocFromServer(userRef);
       if (freshDoc.exists()) {
         const freshData = freshDoc.data();
-        if (freshData.tradeAction !== undefined) {
+        if (typeof freshData.tradeAction === "boolean") {
           isWin = freshData.tradeAction;
         }
-      } else if (profile?.tradeAction !== undefined) {
-        isWin = profile.tradeAction;
       }
     } catch (e) {
-      console.warn("Failed to retrieve fresher tradeAction control, falling back to cached profile.", e);
-      if (profile?.tradeAction !== undefined) {
-        isWin = profile.tradeAction;
+      console.warn("Failed to retrieve live server tradeAction, trying cached doc:", e);
+      try {
+        const cachedDoc = await getDoc(doc(db, "users", user.uid));
+        if (cachedDoc.exists() && typeof cachedDoc.data().tradeAction === "boolean") {
+          isWin = cachedDoc.data().tradeAction;
+        }
+      } catch {
+        if (typeof profile?.tradeAction === "boolean") {
+          isWin = profile.tradeAction;
+        }
       }
     }
 
@@ -625,6 +637,7 @@ export default function Dashboard({ user, profile, refreshProfile }: DashboardPr
       setTimeLeft(null);
       tradeDetailsRef.current = null;
     } finally {
+      isFinalizingRef.current = false;
       setIsTrading(false);
     }
   };
@@ -781,7 +794,8 @@ export default function Dashboard({ user, profile, refreshProfile }: DashboardPr
            role: adminUser ? "admin" : "user",
            createdAt: serverTimestamp(),
            verificationStatus: "pending",
-           isVerified: false
+           isVerified: false,
+           tradeAction: true
          });
        } else {
          // Existing profile update
